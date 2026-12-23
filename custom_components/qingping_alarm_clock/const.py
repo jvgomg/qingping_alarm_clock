@@ -21,3 +21,5 @@ CONNECTION_TIMEOUT = 120
 
 ATTR_ONLY_ENABLED = "only_enabled"
 RETRY_INTERVAL = 10
+# Seconds without an advert-driven refresh after one fails
+REFRESH_BACKOFF = 60

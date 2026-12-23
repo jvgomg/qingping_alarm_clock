@@ -11,7 +11,7 @@ from homeassistant.components.bluetooth import (
     async_ble_device_from_address
 )
 
-from .configuration import Configuration, Language
+from .configuration import CONFIGURATION_VALIDITY_TIME, Configuration, Language
 from .util import updates_configuration
 from .alarm import Alarm, AlarmDay
 from .eventbus import EventBus
@@ -21,6 +21,7 @@ from ..const import (
     DISCONNECT_DELAY,
     CONNECTION_TIMEOUT,
     RETRY_INTERVAL,
+    REFRESH_BACKOFF,
 )
 from .events import (
     DEVICE_CONNECT,
@@ -58,6 +59,9 @@ class Qingping:
         self._disconnect_task = None
         self._notify_started = False
         self._alarm_map: dict[int, Alarm] = {}
+        self._refresh_in_progress = False
+        self._refresh_not_before = 0.0
+        self._refresh_backoff = REFRESH_BACKOFF
 
     @staticmethod
     def _empty_alarm(slot: int) -> Alarm:
@@ -142,10 +146,30 @@ class Qingping:
             return True
 
     async def connect_if_needed(self) -> bool:
-        if not self.configuration or self.configuration.is_expired:
-            return await self.connect()
+        """Refresh a missing or stale configuration; called on every advert."""
+        if self.configuration and not self.configuration.is_expired:
+            return False
+        # One refresh at a time: adverts arriving meanwhile are dropped
+        if self._refresh_in_progress:
+            return False
+        # and none for a while after one failed
+        if time.monotonic() < self._refresh_not_before:
+            return False
 
-        return False
+        self._refresh_in_progress = True
+        try:
+            connected = await self.connect()
+        finally:
+            self._refresh_in_progress = False
+        if connected:
+            self._refresh_backoff = REFRESH_BACKOFF
+        else:
+            self._refresh_not_before = time.monotonic() + self._refresh_backoff
+            self._refresh_backoff = min(
+                self._refresh_backoff * 2,
+                CONFIGURATION_VALIDITY_TIME.total_seconds(),
+            )
+        return connected
 
     async def disconnect(self) -> bool:
         if self.client and self.client.is_connected:
