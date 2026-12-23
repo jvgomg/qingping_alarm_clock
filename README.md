@@ -1,5 +1,12 @@
 # Qingping Cleargrass CGD1 Clock Home Assistant Integration
 
+> **This is a fork** of [ov1d1u/qingping_alarm_clock](https://github.com/ov1d1u/qingping_alarm_clock)
+> carrying one fix not yet upstream: adverts from an unreachable clock no
+> longer queue unlimited connection attempts (one refresh at a time, and a
+> back-off after a failed one). Its releases (`v0.0.10-fork.N`) are upstream's master
+> (0.0.9 and the translations since) plus that fix; it will follow
+> upstream once the fix is merged there.
+
 This custom integration allows you to control and configure the Qingping Cleargrass CGD1 clock directly from Home Assistant. You can set alarms, adjust settings, and keep the time synchronized with your Home Assistant instance.
 
 ## Features
